@@ -1,0 +1,1418 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Energético CFE 2026</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <style>
+        :root { 
+            --bg-body: #f4f7f9; 
+            --bg-panel: #ffffff; 
+            --text-main: #1e293b; 
+            --text-muted: #64748b;
+            --border: #cbd5e1; 
+            --primary: #2563eb; 
+            --accent: #8b5cf6; 
+            --success: #10b981;
+            --danger: #ef4444; 
+            --warning: #f59e0b;
+            --dap-color: #f59e0b;
+            --radius-box: 16px;
+            --radius-input: 8px;
+            --shadow-soft: 0 4px 20px rgba(0,0,0,0.05);
+        }
+        
+        body.dark { 
+            --bg-body: #0f172a; 
+            --bg-panel: #1e293b; 
+            --text-main: #f8fafc; 
+            --text-muted: #94a3b8;
+            --border: #334155; 
+            --primary: #3b82f6; 
+            --shadow-soft: 0 4px 20px rgba(0,0,0,0.3);
+        }
+
+        body { 
+            font-family: 'Outfit', sans-serif; 
+            margin: 0; 
+            background: var(--bg-body); 
+            color: var(--text-main); 
+            transition: background 0.3s, color 0.3s; 
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+
+        .app-layout { display: grid; grid-template-columns: 400px 1fr; height: 100vh; width: 100vw; }
+
+        .sidebar {
+            background: var(--bg-panel);
+            border-right: 1px solid var(--border);
+            height: 100%; overflow-y: auto; padding: 25px; box-sizing: border-box;
+            display: flex; flex-direction: column; gap: 15px;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.02); z-index: 10;
+        }
+
+        .brand-text h1 { margin: 0; font-size: 1.5rem; font-weight: 800; color: var(--primary); }
+        .brand-text span { font-size: 0.9rem; color: var(--text-muted); font-weight: 600; }
+
+        .auth-panel { background: var(--bg-body); padding: 15px; border-radius: var(--radius-input); display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--border); }
+        .user-greeting { font-weight: 700; color: var(--primary); display: flex; align-items: center; gap: 8px; }
+        
+        .btn { font-family: 'Outfit', sans-serif; font-weight: 700; padding: 10px 15px; border-radius: var(--radius-input); border: none; cursor: pointer; font-size: 0.95rem; transition: 0.2s; }
+        .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+        
+        .auth-btn { background: var(--bg-panel); color: var(--text-main); border: 1px solid var(--border); padding: 10px; border-radius: var(--radius-input); cursor: pointer; font-weight: 600; width: 100%; transition: 0.2s;}
+        .auth-btn:hover { background: var(--bg-body); }
+        .auth-btn.danger { color: var(--danger); border-color: rgba(239, 68, 68, 0.3); }
+
+        .input-group label { display: block; font-size: 0.85rem; font-weight: 700; color: var(--text-muted); margin-bottom: 5px; }
+        
+        input, select { 
+            width: 100%; padding: 12px; border-radius: var(--radius-input); 
+            border: 1px solid var(--border); background: var(--bg-body); 
+            color: var(--text-main); font-family: 'Outfit', sans-serif; 
+            font-size: 1rem; font-weight: 600; box-sizing: border-box; outline: none;
+        }
+        input:focus, select:focus { border-color: var(--primary); background: var(--bg-panel); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1); }
+
+        .main-content { height: 100%; overflow-y: auto; padding: 30px; box-sizing: border-box; }
+        
+        .action-bar { display: flex; gap: 10px; margin-bottom: 25px; flex-wrap: wrap; background: var(--bg-panel); padding: 15px; border-radius: var(--radius-box); border: 1px solid var(--border); box-shadow: var(--shadow-soft);}
+        
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-warning { background: var(--warning); color: white; }
+        .btn-purple { background: var(--accent); color: white; }
+        .btn-primary { background: var(--primary); color: white; }
+
+        .card, .metrics-container, .chart-container { 
+            background: var(--bg-panel); border-radius: var(--radius-box); padding: 25px; border: 1px solid var(--border); box-shadow: var(--shadow-soft); margin-bottom: 25px; 
+        }
+
+        .metric-highlight { font-family: 'Space Mono', monospace; font-size: 1.8rem; font-weight: 700; color: var(--primary); display: block; margin-top: 15px; border-top: 2px dashed var(--border); padding-top: 15px;}
+        .desglose-box { font-size: 0.95rem; margin-top: 15px; padding: 15px; background: var(--bg-body); border-radius: var(--radius-input); border-left: 5px solid var(--accent); }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 0.95rem; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid var(--border);}
+        th { color: var(--text-muted); font-weight: 800; }
+
+        #map { height: 300px; border-radius: 12px; border: 1px solid var(--border); z-index: 1; }
+
+        .solar-widget { border: 2px solid var(--success); background: var(--bg-panel); border-radius: var(--radius-box); padding: 25px; position: relative;}
+        .solar-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .solar-card { background: var(--bg-body); padding: 15px; border-radius: 12px; text-align: center; border: 1px solid var(--border);}
+        .solar-card-val { font-size: 1.5rem; color: var(--success); font-weight: bold; margin-top: 5px; }
+        .solar-verdict { padding: 15px; border-radius: 8px; font-weight: 700; text-align: center; font-size: 1.1rem;}
+        .solar-verdict.viable { background: var(--success); color: white;}
+        .solar-verdict.no-viable { background: var(--danger); color: white; }
+
+        #lienzoDiagrama { 
+            background-color: #0b192c; background-image: linear-gradient(rgba(255,255,255,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.1) 1px, transparent 1px); background-size: 30px 30px;
+            border-radius: var(--radius-box); padding: 40px; min-height: 400px; display: flex; flex-direction: column; align-items: center; overflow-x: auto;
+            border: 1px solid var(--border); color: #fff;
+        }
+        .unifilar-node { display: flex; flex-direction: column; align-items: center; text-align: center; color: #fff; font-size: 14px; font-weight: 700;}
+        .unifilar-line-v { width: 3px; height: 30px; background: #fff; margin: 0 auto; }
+        .unifilar-bus { width: 95%; height: 5px; background: #fff; margin: 0 auto; border-radius: 3px;}
+        .carga-container { display: flex; justify-content: center; flex-wrap: wrap; gap: 30px; width: 100%; margin-top: 10px;}
+        .svg-icon { color: #fff; fill: none; stroke: currentColor; stroke-width: 2.5; margin-bottom: 5px;}
+
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); backdrop-filter: blur(5px); justify-content: center; align-items: center; z-index: 1000; padding: 20px; box-sizing: border-box;}
+        .modal-content { background: var(--bg-panel); width: 100%; max-width: 900px; padding: 30px; border-radius: var(--radius-box); max-height: 95vh; overflow-y: auto; position: relative; border: 1px solid var(--border); box-shadow: var(--shadow-soft);}
+        .close { position: absolute; top: 15px; right: 20px; cursor: pointer; font-size: 30px; color: var(--text-muted);}
+        .close:hover { color: var(--danger);}
+        
+        .floating-action { position: fixed; bottom: 25px; right: 25px; background: var(--accent); color: white; border: none; padding: 15px; border-radius: 50%; cursor: pointer; font-size: 22px; z-index: 40; width: 60px; height: 60px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); transition: 0.2s;}
+        .floating-action:hover { transform: scale(1.1);}
+
+        #pdfIframe { background: #525659; border-radius: 8px; box-shadow: inset 0 0 10px rgba(0,0,0,0.2); }
+
+        @media (max-width: 768px) {
+            .app-layout { grid-template-columns: 1fr; overflow-y: auto; height: auto;}
+            body { overflow-y: auto; }
+        }
+    </style>
+</head>
+<body>
+
+<img id="imgLogoCFE" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=" style="display:none;" crossorigin="anonymous" />
+
+<div class="app-layout">
+    <aside class="sidebar">
+        <div class="brand-text">
+            <h1>Dashboard CFE 2026</h1>
+            <span>Análisis Estructural Multi-Tarifa</span>
+        </div>
+        
+        <div class="auth-panel" id="authPanel"></div>
+        
+        <button class="btn" id="modoBtn" onclick="toggleModo()" style="background: var(--bg-body); color: var(--text-main); border: 1px solid var(--border); width: 100%;">Modo Oscuro 🌙</button>
+
+        <div style="height: 1px; background: var(--border); margin: 5px 0;"></div>
+
+        <div class="input-group">
+            <label>Forma de Cálculo</label>
+            <select id="modalidad" oninput="toggleModalidad(); calcular();">
+                <option value="auto">Detectar Automáticamente</option>
+                <option value="manual">Elegir Tarifa Manualmente</option>
+            </select>
+        </div>
+        
+        <div class="input-group" id="grupoAutomatica">
+            <label>Tipo de Servicio</label>
+            <select id="tipo" oninput="toggleIndustrial(); calcular();">
+                <option value="domestica_auto">Doméstico (Casa)</option>
+                <option value="agricola">Agrícola (Tarifa 9)</option>
+                <option value="pdbt">Comercial Pequeño (PDBT)</option>
+                <option value="gdmto">Industrial Media Tensión (GDMTO)</option>
+                <option value="gdmth">Industrial Media Tensión Horaria (GDMTH)</option>
+            </select>
+        </div>
+        
+        <div class="input-group" id="grupoManual" style="display:none;">
+            <label>Tarifa Exacta</label>
+            <select id="tipoManual" oninput="toggleIndustrialManual(); calcular();">
+                <optgroup label="Servicio Doméstico">
+                    <option value="domestica_1">Tarifa 1</option>
+                    <option value="domestica_1a">Tarifa 1A</option>
+                    <option value="domestica_1b">Tarifa 1B</option>
+                    <option value="domestica_1c">Tarifa 1C</option>
+                    <option value="domestica_1d">Tarifa 1D</option>
+                    <option value="domestica_1e">Tarifa 1E</option>
+                    <option value="domestica_1f">Tarifa 1F</option>
+                    <option value="domestica_dac">Tarifa DAC</option>
+                </optgroup>
+                <optgroup label="Comercial e Industrial">
+                    <option value="agricola">Tarifa 9 (Agrícola)</option>
+                    <option value="pdbt">PDBT</option>
+                    <option value="gdmto">GDMTO</option>
+                    <option value="gdmth">GDMTH</option>
+                </optgroup>
+            </select>
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+            <div class="input-group" style="flex:1;">
+                <label>Ubicación</label>
+                <select id="estado" oninput="actualizarMapa(); calcular();">
+                    <option value="Jalisco">Jalisco</option>
+                    <option value="Nayarit">Nayarit</option>
+                    <option value="Colima">Colima</option>
+                    <option value="Michoacán">Michoacán</option>
+                </select>
+            </div>
+            <div class="input-group" style="flex:1;">
+                <label>Periodo de Facturación</label>
+                <select id="periodo" oninput="actualizarOpcionesMes(); calcular();">
+                    <option value="mensual">Mensual</option>
+                    <option value="bimestral">Bimestral</option>
+                    <option value="trimestral">Trimestral</option>
+                </select>
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+            <div class="input-group" style="flex:2;">
+                <label>Mes de Registro</label>
+                <select id="mes" oninput="calcular();"></select>
+            </div>
+            <div class="input-group" style="flex:1;">
+                <label>Año</label>
+                <input type="number" id="anio" value="2026" oninput="calcular()">
+            </div>
+        </div>
+
+        <div class="input-group">
+            <label>Consumo Total del Periodo (kWh)</label>
+            <input type="number" id="consumoKwh" autocomplete="off" min="0" placeholder="Ej. 350" oninput="calcular()">
+        </div>
+        <div class="input-group" id="campoDemanda" style="display:none;">
+            <label>Demanda Máxima (kW)</label>
+            <input type="number" id="demanda" autocomplete="off" min="0" placeholder="Ej. 50" oninput="calcular()">
+        </div>
+
+        <button id="btnToggleEsc" class="btn" style="background: transparent; color: var(--warning); border: 2px dashed var(--warning);" onclick="toggleEscenario2()">+ Agregar Medidor 2</button>
+
+        <div id="contenedorEsc2" style="display: none; padding: 15px; border-radius: 12px; background: var(--bg-body); border: 1px solid var(--border);">
+            <div class="input-group" style="margin-bottom: 10px;">
+                <label>Forma de Cálculo 2</label>
+                <select id="modalidad2" oninput="toggleMod2(); calcular();">
+                    <option value="auto">Detectar Automáticamente</option>
+                    <option value="manual">Elegir Tarifa Manualmente</option>
+                </select>
+            </div>
+            <div class="input-group" id="grupoAuto2" style="margin-bottom: 10px;">
+                <label>Tipo de Servicio 2</label>
+                <select id="tipo2" oninput="toggleInd2(); calcular();">
+                    <option value="domestica_auto">Doméstico (Casa)</option>
+                    <option value="agricola">Agrícola</option>
+                    <option value="pdbt">PDBT</option>
+                    <option value="gdmto">GDMTO</option>
+                    <option value="gdmth">GDMTH</option>
+                </select>
+            </div>
+            <div class="input-group" id="grupoMan2" style="display:none; margin-bottom: 10px;">
+                <label>Tarifa Exacta 2</label>
+                <select id="tipoManual2" oninput="toggleIndMan2(); calcular();"></select>
+            </div>
+            <div class="input-group" style="margin-bottom: 10px;">
+                <label>Consumo 2 (kWh)</label>
+                <input type="number" id="consumoKwh2" autocomplete="off" min="0" placeholder="Ej. 150" oninput="calcular()">
+            </div>
+            <div class="input-group" id="campoDemanda2" style="display:none;">
+                <label>Demanda Máxima 2 (kW)</label>
+                <input type="number" id="demanda2" autocomplete="off" min="0" placeholder="Ej. 20" oninput="calcular()">
+            </div>
+        </div>
+        
+        <div style="text-align: center; color: var(--success); font-size: 0.85rem; font-weight: 600; margin-top: 10px;">
+            ✓ Algoritmo de CFE Activo y Calibrado
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <div class="action-bar">
+            <button class="btn btn-danger" onclick="abrirOpcionesPDF()">📄 Crear PDF</button>
+            <button class="btn btn-warning" onclick="abrirDiagrama()">🔌 Diagrama Eléctrico</button>
+            <button class="btn btn-purple" onclick="abrirMisDiagramas()">📂 Mis Proyectos</button>
+        </div>
+
+        <div id="resultado" class="metrics-container" style="display: none;"></div>
+        
+        <div id="contenedorGraficasMultiples" style="display: none; width: 100%;">
+            <div style="display: flex; gap: 20px; flex-wrap: wrap;">
+                <div class="chart-container" style="flex: 1; min-width: 250px;">
+                    <h4 style="margin: 0 0 15px 0;">📊 Medidor 1</h4>
+                    <div style="height: 200px;"><canvas id="grafica1"></canvas></div>
+                </div>
+                <div class="chart-container" id="boxGrafica2" style="flex: 1; min-width: 250px; display: none;">
+                    <h4 style="margin: 0 0 15px 0; color: var(--warning);">📊 Medidor 2</h4>
+                    <div style="height: 200px;"><canvas id="grafica2"></canvas></div>
+                </div>
+            </div>
+            <div class="chart-container">
+                <h4 style="margin: 0 0 15px 0;">📈 Total a Pagar</h4>
+                <div style="height: 200px;"><canvas id="graficaCombo"></canvas></div>
+            </div>
+        </div>
+
+        <div id="resultadoSolar" class="solar-widget" style="display:none; margin-bottom: 25px;"></div>
+
+        <div class="card">
+            <h2 style="margin-top:0; font-size: 1.2rem;">📍 Ubicación en el Mapa</h2>
+            <div id="map"></div>
+        </div>
+    </main>
+</div>
+
+<button class="floating-action" onclick="abrirModalHistorial()" title="Historial">🗄️</button>
+
+<div class="modal" id="modalOpcionesPDF">
+    <div class="modal-content" style="max-width: 450px;">
+        <span class="close" onclick="cerrarOpcionesPDF()">×</span>
+        <h3 style="margin-top: 0;">📄 Opciones del PDF</h3>
+        <p style="font-size: 0.95rem; color: var(--text-muted);">¿Quieres agregar un diagrama eléctrico al final del reporte?</p>
+        <select id="pdfSelectDiagrama" style="margin-bottom: 20px;"></select>
+        <button class="btn btn-primary" style="width:100%;" onclick="ejecutarGeneracionPDF()">GENERAR VISTA PREVIA</button>
+    </div>
+</div>
+
+<div class="modal" id="modalPreviewPDF">
+    <div class="modal-content" style="max-width: 900px; height: 90vh; display: flex; flex-direction: column; padding: 20px;">
+        <span class="close" onclick="cerrarPreviewPDF()">×</span>
+        <h3 style="margin-top: 0; color: var(--primary);">🔍 Vista Previa del Dictamen Técnico</h3>
+        <iframe id="pdfIframe" style="flex-grow: 1; width: 100%; border: none; border-radius: 8px;"></iframe>
+        <div style="display: flex; gap: 10px; margin-top: 20px;">
+            <button class="btn btn-danger" id="btnDescargarReal" style="width: 100%; font-size: 1.1rem;">💾 DESCARGAR O IMPRIMIR AHORA</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal" id="modalDiagrama">
+    <div class="modal-content" style="max-width: 1000px;">
+        <span class="close" onclick="cerrarDiagrama()">×</span>
+        <h2 style="margin-top:0;">⚡ Diagrama Unifilar</h2>
+        
+        <div class="diagram-tools" style="background: var(--bg-body); padding: 15px; border-radius: 12px; margin-bottom: 15px; border: 1px solid var(--border);">
+            <div style="display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap;">
+                <input type="text" id="nombreItmPrincipal" placeholder="Nombre Pastilla Principal" value="Principal" oninput="renderizarDiagrama()">
+                <input type="number" id="itmPrincipal" placeholder="Amperes (A)" value="30" oninput="renderizarDiagrama()">
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
+                <input type="text" id="nombreCarga" placeholder="Aparato (Ej. Clima)">
+                <input type="number" id="amperajeCarga" placeholder="Amperes">
+                <input type="number" id="itmCarga" placeholder="Pastilla (A)">
+                <button class="btn btn-primary" onclick="agregarCarga()">Agregar</button>
+                <button class="btn btn-danger" onclick="limpiarCargas()">Borrar Todo</button>
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <button class="btn" style="background: var(--border); color: var(--text-main);" onclick="guardarImagenDiagrama()">Descargar Imagen</button>
+                <button class="btn btn-purple" onclick="guardarDiagramaEnPerfil()">Guardar Proyecto</button>
+            </div>
+        </div>
+
+        <div id="lienzoDiagrama"></div>
+    </div>
+</div>
+
+<div class="modal" id="modalHistorial">
+    <div class="modal-content">
+        <span class="close" onclick="cerrarModalHistorial()">×</span>
+        <h2 style="margin-top:0;">🗄️ Historial de Cálculos</h2>
+        <div style="overflow-x:auto;">
+            <div id="tablaHistorialContenedor"></div>
+        </div>
+    </div>
+</div>
+
+<div class="modal" id="modalMisDiagramas">
+    <div class="modal-content">
+        <span class="close" onclick="cerrarMisDiagramas()">×</span>
+        <h2 style="margin-top:0; color: var(--accent);">📂 Mis Proyectos Guardados</h2>
+        <div style="overflow-x:auto;">
+            <div id="listaMisDiagramas"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+/* =========================================================
+   VARIABLES GLOBALES Y CONSTANTES
+   ========================================================= */
+let windowChart1, windowChart2, windowChartCombo;
+let map, marker;
+let ultimoCalculo = null;
+let usuarioActivo = localStorage.getItem('cfe_usuarioActivo');
+let cargasUsuario = [];
+let esViableGlobal = false;
+let esc2Activo = false;
+
+const capitales = { 
+    "Jalisco": [20.6743, -103.3469], 
+    "Nayarit": [21.5042, -104.8947], 
+    "Colima": [19.2433, -103.7247], 
+    "Michoacán": [19.7006, -101.1864] 
+};
+
+/* SIMBOLOGÍA SVG PARA DIAGRAMAS */
+const svgRed = `<svg width="40" height="30" viewBox="0 0 40 30" class="svg-icon grid"><path d="M 5 15 Q 12 5 20 15 T 35 15" stroke-linecap="round"/></svg>`;
+const svgMedidor = `<svg width="40" height="40" viewBox="0 0 40 40" class="svg-icon"><circle cx="20" cy="20" r="18"/><text x="20" y="24" font-size="11" font-weight="bold" font-family="sans-serif" text-anchor="middle" fill="currentColor" stroke="none">kWh</text></svg>`;
+const svgITM = `<svg width="24" height="40" viewBox="0 0 24 40" class="svg-icon"><line x1="12" y1="0" x2="12" y2="12"/><path d="M 12 12 Q 24 20 12 28"/><line x1="12" y1="28" x2="12" y2="40"/></svg>`;
+const svgITMCarga = `<svg width="24" height="30" viewBox="0 0 24 30" class="svg-icon"><line x1="12" y1="0" x2="12" y2="8"/><path d="M 12 8 Q 24 15 12 22"/><line x1="12" y1="22" x2="12" y2="30"/></svg>`;
+const svgSolar = `<svg width="40" height="40" viewBox="0 0 40 40" class="svg-icon solar"><rect x="4" y="4" width="32" height="32" rx="4"/><line x1="14" y1="4" x2="14" y2="36" stroke-width="1.5"/><line x1="26" y1="4" x2="26" y2="36" stroke-width="1.5"/><line x1="4" y1="14" x2="36" y2="14" stroke-width="1.5"/><line x1="4" y1="26" x2="36" y2="26" stroke-width="1.5"/></svg>`;
+const svgCarga = `<svg width="20" height="20" viewBox="0 0 20 20" class="svg-icon"><circle cx="10" cy="10" r="8"/><path d="M 10 2 L 10 10 L 15 15" stroke-width="2"/></svg>`;
+
+/* =========================================================
+   INICIALIZACIÓN
+   ========================================================= */
+window.onload = () => {
+    actualizarInterfazUsuario(); 
+    initMap();
+    
+    // Configurar fechas y meses dinámicos
+    document.getElementById("periodo").value = "bimestral";
+    actualizarOpcionesMes();
+    
+    let tipoMan2 = document.getElementById("tipoManual2");
+    let tipoMan = document.getElementById("tipoManual");
+    if(tipoMan2 && tipoMan) {
+        tipoMan2.innerHTML = tipoMan.innerHTML;
+        tipoMan2.value = "domestica_1";
+    }
+    
+    document.getElementById("consumoKwh").value = ""; 
+    document.getElementById("demanda").value = "";
+    document.getElementById("modalidad").value = "auto"; 
+    document.getElementById("tipo").value = "domestica_auto";
+    
+    toggleModalidad(); 
+    toggleMod2(); 
+    setupRealTime();
+    
+    if(localStorage.getItem('cfe_darkMode') === 'true') { 
+        document.body.classList.add('dark'); 
+        document.getElementById("modoBtn").innerHTML = "Modo Claro ☀️"; 
+    }
+};
+
+function setupRealTime() {
+    document.querySelectorAll('input, select').forEach(el => {
+        el.addEventListener('input', calcular);
+        el.addEventListener('change', calcular);
+    });
+}
+
+function actualizarOpcionesMes() {
+    const periodo = document.getElementById("periodo").value;
+    const mesSelect = document.getElementById("mes");
+    mesSelect.innerHTML = "";
+    
+    if (periodo === "mensual") {
+        const meses = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+        meses.forEach(m => mesSelect.innerHTML += `<option value="${m}">${m}</option>`);
+    } else if (periodo === "bimestral") {
+        const bimestres = ["Ene-Feb", "Mar-Abr", "May-Jun", "Jul-Ago", "Sep-Oct", "Nov-Dic"];
+        bimestres.forEach(b => mesSelect.innerHTML += `<option value="${b}">${b}</option>`);
+    } else if (periodo === "trimestral") {
+        const trimestres = ["Ene-Mar", "Abr-Jun", "Jul-Sep", "Oct-Dic"];
+        trimestres.forEach(t => mesSelect.innerHTML += `<option value="${t}">${t}</option>`);
+    }
+}
+
+function toggleModo() { 
+    document.body.classList.toggle("dark"); 
+    let isDark = document.body.classList.contains("dark"); 
+    document.getElementById("modoBtn").innerHTML = isDark ? "Modo Claro ☀️" : "Modo Oscuro 🌙"; 
+    localStorage.setItem('cfe_darkMode', isDark); 
+    
+    if(windowChart1) windowChart1.update(); 
+    if(windowChart2) windowChart2.update(); 
+    if(windowChartCombo) windowChartCombo.update(); 
+}
+
+function toggleEscenario2() { 
+    esc2Activo = !esc2Activo; 
+    document.getElementById("contenedorEsc2").style.display = esc2Activo ? "block" : "none"; 
+    document.getElementById("btnToggleEsc").innerHTML = esc2Activo ? "- Quitar Medidor 2" : "+ Agregar Medidor 2"; 
+    if(!esc2Activo) { 
+        document.getElementById("consumoKwh2").value = ""; 
+        calcular(); 
+    } 
+}
+
+function toggleMod2() { 
+    let mod2 = document.getElementById("modalidad2").value;
+    if (mod2 === "manual") { 
+        document.getElementById("grupoAuto2").style.display = "none"; 
+        document.getElementById("grupoMan2").style.display = "block"; 
+        toggleIndMan2(); 
+    } else { 
+        document.getElementById("grupoAuto2").style.display = "block"; 
+        document.getElementById("grupoMan2").style.display = "none"; 
+        toggleInd2(); 
+    } 
+}
+
+function toggleInd2() { 
+    let t = document.getElementById("tipo2").value;
+    document.getElementById("campoDemanda2").style.display = (t === "gdmto" || t === "gdmth") ? "block" : "none"; 
+}
+
+function toggleIndMan2() { 
+    let t = document.getElementById("tipoManual2").value;
+    document.getElementById("campoDemanda2").style.display = (t === "gdmto" || t === "gdmth") ? "block" : "none"; 
+}
+
+/* =========================================================
+   SISTEMA DE USUARIOS
+   ========================================================= */
+function actualizarInterfazUsuario() { 
+    let panel = document.getElementById("authPanel"); 
+    if (usuarioActivo) { 
+        panel.innerHTML = `<span class="user-greeting">👤 Hola, ${usuarioActivo}</span><button class="auth-btn" onclick="cerrarSesion()">Cerrar Sesión</button><button class="auth-btn danger" onclick="borrarCuenta()">Borrar Mis Datos</button>`; 
+    } else { 
+        panel.innerHTML = `<button class="auth-btn" onclick="iniciarSesion()">Iniciar Sesión</button><button class="auth-btn" style="background:var(--primary);color:white;border:none;" onclick="crearCuenta()">Crear Cuenta</button>`; 
+    } 
+}
+
+function crearCuenta() { 
+    let u = prompt("Elige un nombre de usuario:"); 
+    if (!u || u.trim() === "") return; 
+    if (localStorage.getItem(`cfe_cuenta_${u}`)) return alert("El usuario ya existe."); 
+    let p = prompt("Elige una contraseña:"); 
+    if (!p || p.trim() === "") return; 
+    localStorage.setItem(`cfe_cuenta_${u}`, p); 
+    usuarioActivo = u; 
+    localStorage.setItem('cfe_usuarioActivo', u); 
+    actualizarInterfazUsuario(); 
+}
+
+function iniciarSesion() { 
+    let u = prompt("Nombre de usuario:"); 
+    if (!u) return; 
+    let p = localStorage.getItem(`cfe_cuenta_${u}`); 
+    if (p) { 
+        let pass = prompt("Contraseña:"); 
+        if (pass === p) { 
+            usuarioActivo = u; 
+            localStorage.setItem('cfe_usuarioActivo', u); 
+            actualizarInterfazUsuario(); 
+        } else alert("❌ Contraseña incorrecta."); 
+    } else alert("Usuario no encontrado."); 
+}
+
+function cerrarSesion() { 
+    usuarioActivo = null; 
+    localStorage.removeItem('cfe_usuarioActivo'); 
+    ultimoCalculo = null; 
+    esViableGlobal = false; 
+    document.getElementById("resultado").style.display = "none"; 
+    document.getElementById("contenedorGraficasMultiples").style.display = "none"; 
+    document.getElementById("resultadoSolar").style.display = "none"; 
+    actualizarInterfazUsuario(); 
+}
+
+function borrarCuenta() { 
+    let p = prompt("Ingresa tu contraseña para borrar todo:"); 
+    if (p === localStorage.getItem(`cfe_cuenta_${usuarioActivo}`)) { 
+        localStorage.removeItem(`cfe_cuenta_${usuarioActivo}`); 
+        localStorage.removeItem(`historialCFE_${usuarioActivo}`); 
+        localStorage.removeItem(`diagramasCFE_${usuarioActivo}`); 
+        cerrarSesion(); 
+        alert("Datos eliminados."); 
+    } else alert("Contraseña incorrecta."); 
+}
+
+function obtenerHistorialUsuario() { 
+    return usuarioActivo ? (JSON.parse(localStorage.getItem(`historialCFE_${usuarioActivo}`)) || []) : []; 
+}
+
+/* =========================================================
+   MAPA Y MODALIDADES
+   ========================================================= */
+function initMap() { 
+    map = L.map('map').setView(capitales["Jalisco"], 12); 
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png').addTo(map); 
+    marker = L.marker(capitales["Jalisco"]).addTo(map).bindPopup("Ubicación: Jalisco").openPopup(); 
+}
+
+function actualizarMapa() { 
+    let e = document.getElementById("estado").value;
+    let c = capitales[e]; 
+    map.flyTo(c, 13); 
+    if(marker) map.removeLayer(marker); 
+    marker = L.marker(c).addTo(map).bindPopup(`Ubicación: ${e}`).openPopup(); 
+}
+
+function toggleModalidad() { 
+    let m = document.getElementById("modalidad").value; 
+    if(m === "manual") { 
+        document.getElementById("grupoAutomatica").style.display = "none"; 
+        document.getElementById("grupoManual").style.display = "block"; 
+        toggleIndustrialManual(); 
+    } else { 
+        document.getElementById("grupoAutomatica").style.display = "block"; 
+        document.getElementById("grupoManual").style.display = "none"; 
+        toggleIndustrial(); 
+    } 
+}
+
+function toggleIndustrial() { 
+    let t = document.getElementById("tipo").value; 
+    document.getElementById("campoDemanda").style.display = (t === "gdmto" || t === "gdmth") ? "block" : "none"; 
+}
+
+function toggleIndustrialManual() { 
+    let t = document.getElementById("tipoManual").value; 
+    document.getElementById("campoDemanda").style.display = (t === "gdmto" || t === "gdmth") ? "block" : "none"; 
+}
+
+/* =========================================================
+   MOTOR DE CÁLCULO CFE (CALIBRADO EXACTO CON RECIBOS REALES)
+   ========================================================= */
+function evaluarTarifaIndividual(cInput, dInput, modVal, tAuto, tMan, mesesFac) {
+    let tipo = modVal === "manual" ? tMan : tAuto;
+    let con = Math.max(0, parseFloat(cInput) || 0);
+    let dem = Math.max(0, parseFloat(dInput) || 0);
+    let sub = 0, dap = 0, nom = "", des = "", ht = "", pdf = [];
+
+    if (tipo.startsWith("domestica")) {
+        let promedioMensual = con / mesesFac;
+        
+        // Tabla Oficial de Límites DAC CFE
+        let limitesDAC = {
+            "domestica_1": 250,
+            "domestica_1a": 300,
+            "domestica_1b": 400,
+            "domestica_1c": 850,
+            "domestica_1d": 1000,
+            "domestica_1e": 2000,
+            "domestica_1f": 2500,
+            "domestica_auto": 250
+        };
+        
+        let limiteMensualParaDAC = limitesDAC[tipo] || 250;
+        let esDAC = false;
+
+        if (tipo === "domestica_dac") {
+            esDAC = true;
+        } else {
+            esDAC = (promedioMensual > limiteMensualParaDAC);
+        }
+        
+        if (esDAC) {
+            nom = "Tarifa Doméstica Alto Consumo (DAC)";
+            let cf = 132.02 * mesesFac; 
+            let ce = con * 5.844; 
+            sub = cf + ce;
+            dap = 35 * mesesFac; // DAP promedio casa
+            
+            des = `<div class="desglose-box" style="border-left-color:var(--danger);"><strong>Cargos DAC (Superaste ${limiteMensualParaDAC} kWh/mes):</strong><br>• Cargo Fijo: $${cf.toFixed(2)}<br>• Energía Total: ${con.toFixed(2)} kWh x $5.844 = $${ce.toFixed(2)}</div>`;
+            ht = `<tr><td>Cargo Fijo</td><td>$${(132.02).toFixed(2)} /mes</td><td>${mesesFac} mes(es)</td><td>$${cf.toFixed(2)}</td></tr><tr><td>Energía</td><td>$5.844</td><td>${con.toFixed(2)} kWh</td><td>$${ce.toFixed(2)}</td></tr>`;
+            pdf = [['Cargo Fijo', '$' + cf.toFixed(2), '-', '-'], ['Energía', '$5.844', con.toFixed(2) + ' kWh', '$' + ce.toFixed(2)]];
+        } else {
+            let lb = 75, li = 65, nt = "Tarifa 1";
+            switch(tipo) {
+                case "domestica_1a": lb = 100; li = 50; nt = "Tarifa 1A"; break;
+                case "domestica_1b": lb = 125; li = 100; nt = "Tarifa 1B"; break;
+                case "domestica_1c": lb = 150; li = 150; nt = "Tarifa 1C"; break;
+                case "domestica_1d": lb = 175; li = 225; nt = "Tarifa 1D"; break;
+                case "domestica_1e": lb = 300; li = 450; nt = "Tarifa 1E"; break;
+                case "domestica_1f": lb = 300; li = 900; nt = "Tarifa 1F"; break;
+                case "domestica_auto": lb = 75; li = 65; nt = "Tarifa 1"; break;
+            }
+            nom = `Doméstica (${nt} con Subsidio)`;
+            dap = 35 * mesesFac; 
+            
+            // Los escalones se multiplican por los meses facturados
+            lb *= mesesFac; 
+            li *= mesesFac;
+            
+            let restante = con;
+            let kb = Math.min(restante, lb); 
+            let cb = kb * 1.015; 
+            sub += cb; 
+            restante -= kb;
+            
+            let ki = 0, ci = 0; 
+            if (restante > 0) { 
+                ki = Math.min(restante, li); 
+                ci = ki * 1.239; 
+                sub += ci; 
+                restante -= ki; 
+            }
+            
+            let ke = 0, ce = 0; 
+            if (restante > 0) { 
+                ke = restante; 
+                ce = ke * 3.62; 
+                sub += ce; 
+            }
+            
+            des = `<div class="desglose-box"><strong>Desglose Escalonado (${nt}):</strong><br>• Básico (Subsidiado): ${kb.toFixed(2)} kWh = $${cb.toFixed(2)}<br>${ki>0?`• Intermedio: ${ki.toFixed(2)} kWh = $${ci.toFixed(2)}<br>`:""}${ke>0?`• Excedente (Caro): ${ke.toFixed(2)} kWh = $${ce.toFixed(2)}<br>`:""}</div>`;
+            ht = `<tr><td>Básico</td><td>$1.015</td><td>${kb.toFixed(2)} kWh</td><td>$${cb.toFixed(2)}</td></tr><tr><td>Intermedio</td><td>$1.239</td><td>${ki.toFixed(2)} kWh</td><td>$${ci.toFixed(2)}</td></tr><tr><td>Excedente</td><td>$3.620</td><td>${ke.toFixed(2)} kWh</td><td>$${ce.toFixed(2)}</td></tr>`;
+            pdf.push(['Básico', '$1.015', kb.toFixed(2) + ' kWh', '$' + cb.toFixed(2)]);
+            if (ki > 0) pdf.push(['Intermedio', '$1.239', ki.toFixed(2) + ' kWh', '$' + ci.toFixed(2)]);
+            if (ke > 0) pdf.push(['Excedente', '$3.620', ke.toFixed(2) + ' kWh', '$' + ce.toFixed(2)]);
+        }
+    } else if (tipo === "agricola") {
+        nom = "Tarifa 9 (Agrícola)";
+        let cf = 60 * mesesFac; 
+        let ce = con * 0.72; 
+        sub = cf + ce;
+        dap = sub * 0.058; // Estimado
+        des = `<div class="desglose-box" style="border-left-color:var(--success);"><strong>Cargos Agrícola:</strong><br>• Fijo: $${cf.toFixed(2)}<br>• Energía: ${con.toFixed(2)} kWh x $0.72 = $${ce.toFixed(2)}</div>`;
+        ht = `<tr><td>Fijo</td><td>$60 /mes</td><td>${mesesFac} mes(es)</td><td>$${cf.toFixed(2)}</td></tr><tr><td>Energía</td><td>$0.72</td><td>${con.toFixed(2)} kWh</td><td>$${ce.toFixed(2)}</td></tr>`;
+        pdf = [['Fijo', '$' + cf.toFixed(2), '-', '-'], ['Energía', '$0.720', con.toFixed(2) + ' kWh', '$' + ce.toFixed(2)]];
+    } else if (tipo === "pdbt") {
+        nom = "Comercial PDBT (Pequeña Demanda)";
+        // Calibrado con recibo real PDBT: Fijo=72.82, Energía=4.225
+        let cf = 72.82 * mesesFac; 
+        let ce = con * 4.225; 
+        sub = cf + ce;
+        dap = sub * 0.058; // 5.8% exacto para emular el DAP del recibo real
+        des = `<div class="desglose-box" style="border-left-color:var(--warning);"><strong>Cargos PDBT:</strong><br>• Cargo Fijo: $${cf.toFixed(2)}<br>• Energía: ${con.toFixed(2)} kWh x $4.225 = $${ce.toFixed(2)}</div>`;
+        ht = `<tr><td>Cargo Fijo</td><td>$72.82 /mes</td><td>${mesesFac} mes(es)</td><td>$${cf.toFixed(2)}</td></tr><tr><td>Energía</td><td>$4.225</td><td>${con.toFixed(2)} kWh</td><td>$${ce.toFixed(2)}</td></tr>`;
+        pdf = [['Cargo Fijo', '$' + cf.toFixed(2), '-', '-'], ['Energía', '$4.225', con.toFixed(2) + ' kWh', '$' + ce.toFixed(2)]];
+    } else {
+        // En industria GDMTO/GDMTH el cargo fijo y el cargo por capacidad/distribución escalan por los meses facturados
+        let cf = 466.83 * mesesFac;
+        let cd = 0;
+        let ce = 0;
+        
+        if (tipo === "gdmto") {
+            nom = "Media Tensión Ordinaria (GDMTO)";
+            cd = (dem * 460.00) * mesesFac; // Aproximación
+            ce = con * 1.850; 
+            sub = cf + cd + ce;
+            ht = `<tr><td>Cargo Fijo</td><td>$466.83 /mes</td><td>${mesesFac} mes(es)</td><td>$${cf.toFixed(2)}</td></tr><tr><td>Distribución/Cap.</td><td>$460.00 /kW</td><td>${dem.toFixed(2)} kW</td><td>$${cd.toFixed(2)}</td></tr><tr><td>Energía</td><td>$1.850</td><td>${con.toFixed(2)} kWh</td><td>$${ce.toFixed(2)}</td></tr>`;
+            pdf = [['Cargo Fijo', '$' + cf.toFixed(2), '-', '-'], ['Distrib./Cap.', '$460.00/kW', dem.toFixed(2) + ' kW', '$' + cd.toFixed(2)], ['Energía', '$1.850', con.toFixed(2) + ' kWh', '$' + ce.toFixed(2)]];
+        } else {
+            nom = "Media Tensión Horaria (GDMTH)";
+            // Calibrado con recibo real GDMTH: Capacidad + Distribución = 524.17
+            cd = (dem * 524.17) * mesesFac; 
+            // Energía promedio ponderada real = 2.047
+            ce = con * 2.047; 
+            sub = cf + cd + ce;
+            ht = `<tr><td>Cargo Fijo</td><td>$466.83 /mes</td><td>${mesesFac} mes(es)</td><td>$${cf.toFixed(2)}</td></tr><tr><td>Distribución/Cap.</td><td>$524.17 /kW</td><td>${dem.toFixed(2)} kW</td><td>$${cd.toFixed(2)}</td></tr><tr><td>Energía Ponderada</td><td>$2.047</td><td>${con.toFixed(2)} kWh</td><td>$${ce.toFixed(2)}</td></tr>`;
+            pdf = [['Cargo Fijo', '$' + cf.toFixed(2), '-', '-'], ['Distrib./Cap.', '$524.17/kW', dem.toFixed(2) + ' kW', '$' + cd.toFixed(2)], ['Energía', '$2.047', con.toFixed(2) + ' kWh', '$' + ce.toFixed(2)]];
+        }
+        
+        dap = sub * 0.02; // El DAP industrial suele estar topado o ser un porcentaje menor.
+        if (dap > 1200) dap = 1200; // Tope conservador
+        
+        des = `<div class="desglose-box" style="border-left-color:var(--primary);"><strong>Cargos Industriales (Aplicados por ${mesesFac} mes/es):</strong><br>• Cargo Fijo: $${cf.toFixed(2)}<br>• Demanda / Capacidad: $${cd.toFixed(2)}<br>• Consumo de Energía: $${ce.toFixed(2)}<br><br><span style="font-size:0.85rem; color:var(--text-muted);">(No contempla bonificaciones de Factor de Potencia)</span></div>`;
+    }
+    
+    let iv = sub * 0.16;
+    let tot = sub + iv + dap;
+    
+    // Agregamos la fila de DAP (Derecho de Alumbrado Público) a la tabla
+    ht += `<tr><td style="color:var(--warning);">DAP (Impuesto Municipal)</td><td>-</td><td>-</td><td style="color:var(--warning);">$${dap.toFixed(2)}</td></tr>`;
+    pdf.push(['DAP Municipal', '-', '-', '$' + dap.toFixed(2)]);
+    
+    return {
+        consumo: con, demanda: dem, subtotal: sub, iva: iv, dap: dap, total: tot, 
+        nombreTarifa: nom, textoDesgloseHTML: des, tablaPDF: pdf, 
+        tablaTotalEstructural: `<div style="overflow-x:auto;margin-top:20px;"><table style="width:100%;border-collapse:collapse;"><thead><tr><th>Concepto</th><th>Costo de Referencia</th><th>Volumen</th><th>Total</th></tr></thead><tbody>${ht}</tbody></table></div>`
+    };
+}
+
+function generarGraficaDinamica(id, label, subtotal, iva, dap) {
+    let isDark = document.body.classList.contains("dark");
+    let colorText = isDark ? '#94a3b8' : '#64748b';
+    Chart.defaults.color = colorText;
+    Chart.defaults.font.family = "'Outfit', sans-serif";
+    
+    return new Chart(document.getElementById(id), {
+        type: 'bar',
+        data: { 
+            labels: [label], 
+            datasets: [
+                { label: 'Subtotal Operativo', data: [subtotal], backgroundColor: '#3b82f6', borderRadius: 6 },
+                { label: 'Carga Fiscal (IVA)', data: [iva], backgroundColor: '#8b5cf6', borderRadius: 6 },
+                { label: 'DAP Mpal.', data: [dap], backgroundColor: '#f59e0b', borderRadius: 6 }
+            ]
+        },
+        options: { 
+            responsive: true, maintainAspectRatio: false, indexAxis: 'y', 
+            plugins: { legend: { labels: { color: colorText } } },
+            scales: { 
+                x: { stacked: true, grid: { color: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)' } },
+                y: { stacked: true, grid: { color: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)' } } 
+            }
+        }
+    });
+}
+
+function calcular() {
+    let c = document.getElementById("consumoKwh").value;
+    if (c === "") {
+        document.getElementById("resultado").style.display = "none";
+        document.getElementById("contenedorGraficasMultiples").style.display = "none";
+        document.getElementById("resultadoSolar").style.display = "none";
+        return;
+    }
+    
+    let mesSeleccionado = document.getElementById("mes").value + " " + document.getElementById("anio").value;
+    
+    let periodoStr = document.getElementById("periodo").value;
+    let mesesFac = 1;
+    if (periodoStr === "bimestral") mesesFac = 2;
+    if (periodoStr === "trimestral") mesesFac = 3;
+
+    let c1 = evaluarTarifaIndividual(c, document.getElementById("demanda").value, document.getElementById("modalidad").value, document.getElementById("tipo").value, document.getElementById("tipoManual").value, mesesFac);
+    
+    let c2 = null;
+    let in2 = document.getElementById("consumoKwh2").value;
+    if (esc2Activo && in2 !== "") {
+        c2 = evaluarTarifaIndividual(in2, document.getElementById("demanda2").value, document.getElementById("modalidad2").value, document.getElementById("tipo2").value, document.getElementById("tipoManual2").value, mesesFac);
+    }
+    
+    let tc = c1.consumo + (c2 ? c2.consumo : 0);
+    let ts = c1.subtotal + (c2 ? c2.subtotal : 0);
+    let ti = c1.iva + (c2 ? c2.iva : 0);
+    let tdap = c1.dap + (c2 ? c2.dap : 0);
+    let tt = c1.total + (c2 ? c2.total : 0);
+    
+    let h = `<h3 style="margin-top:0;color:var(--primary);">📍 Análisis de Medidor 1</h3><div style="margin-bottom:8px;"><strong>Tarifa Activa:</strong> ${c1.nombreTarifa}</div><div style="margin-bottom:8px;"><strong>Consumo Capturado:</strong> ${c1.consumo.toFixed(2)} kWh</div>${c1.textoDesgloseHTML}${c1.tablaTotalEstructural}<span class="metric-highlight">Costo Parcial: $${c1.total.toFixed(2)} MXN</span>`;
+    
+    if (c2) {
+        h += `<div style="margin-top:35px;border-top:1px solid var(--border);padding-top:20px;"><h3 style="margin-top:0;color:var(--warning);">📍 Análisis de Medidor 2</h3><div style="margin-bottom:8px;"><strong>Tarifa Activa:</strong> ${c2.nombreTarifa}</div><div style="margin-bottom:8px;"><strong>Consumo Capturado:</strong> ${c2.consumo.toFixed(2)} kWh</div>${c2.textoDesgloseHTML}${c2.tablaTotalEstructural}<span class="metric-highlight" style="color:var(--warning);">Costo Parcial: $${c2.total.toFixed(2)} MXN</span></div>`;
+    }
+    
+    h += `<div style="background:var(--bg-body);padding:25px;border-radius:12px;margin-top:35px;border:1px solid var(--border);"><h3 style="margin:0 0 15px 0;color:var(--accent);">📊 Resumen Total del Periodo a Pagar</h3><div style="font-size:1.05rem;"><strong>Consumo Combinado:</strong> ${tc.toFixed(2)} kWh</div><span class="metric-highlight" style="color:var(--text-main);">Gran Total Facturado: $${tt.toFixed(2)} MXN</span><div style="font-size:0.9rem;color:var(--text-muted);margin-top:10px;">Subtotal: $${ts.toFixed(2)} | IVA (16%): $${ti.toFixed(2)} | DAP: $${tdap.toFixed(2)}</div></div>`;
+    
+    document.getElementById("resultado").style.display = "block";
+    document.getElementById("resultado").innerHTML = h;
+    
+    if (windowChart1) windowChart1.destroy();
+    if (windowChart2) windowChart2.destroy();
+    if (windowChartCombo) windowChartCombo.destroy();
+    
+    document.getElementById("contenedorGraficasMultiples").style.display = "block";
+    document.getElementById("boxGrafica2").style.display = c2 ? "block" : "none";
+    
+    windowChart1 = generarGraficaDinamica("grafica1", "Medidor 1", c1.subtotal, c1.iva, c1.dap);
+    if (c2) windowChart2 = generarGraficaDinamica("grafica2", "Medidor 2", c2.subtotal, c2.iva, c2.dap);
+    windowChartCombo = generarGraficaDinamica("graficaCombo", "Costo Global", ts, ti, tdap);
+    
+    // Análisis Solar Ajustado a los Meses del Periodo
+    let pan = [
+        { nombre: "Panel Luxen 555W", watts: 555, precio: 2950 },
+        { nombre: "Panel DAH 715W", watts: 715, precio: 4250 }
+    ];
+    let consumoDiario = tc / (mesesFac * 30);
+    let mp = pan[1];
+    let pn = Math.ceil(consumoDiario / (5 * (mp.watts/1000) * 0.8));
+    let ik = (pn * mp.watts) / 1000;
+    let ps = pn * mp.precio * 1.16; // Inversión en paneles (estimada)
+    
+    let pagosAlAño = 12 / mesesFac; // Cuántos recibos le llegan al año
+    let gastoAnualizado = tt * pagosAlAño; 
+    let ro = gastoAnualizado > 0 ? (ps / gastoAnualizado) : 999;
+    
+    esViableGlobal = ro <= 7 && tc > (100 * mesesFac);
+    
+    let ds = document.getElementById("resultadoSolar");
+    if (tc > 0) {
+        ds.innerHTML = `<h3 style="margin:0 0 15px 0;color:var(--success);">☀️ Análisis Rápido para Paneles Solares</h3><div class="solar-grid"><div class="solar-card"><div style="color:var(--text-muted);font-size:0.9rem;">Paneles Necesarios</div><div class="solar-card-val">${pn} pzas</div><div style="font-size:0.85rem;margin-top:5px;">${mp.nombre}</div></div><div class="solar-card"><div style="color:var(--text-muted);font-size:0.9rem;">Inversor Sugerido</div><div class="solar-card-val">${Math.ceil(ik)} kW</div><div style="font-size:0.85rem;margin-top:5px;">Capacidad Mínima</div></div></div><div class="solar-verdict ${esViableGlobal?'viable':'no-viable'}">${esViableGlobal?'✅ INVERSIÓN RENTABLE - ':'⚠️ TARIFAS CON MUCHO SUBSIDIO - '} Tu sistema se pagaría en ${ro.toFixed(1)} años</div>`;
+        ds.style.display = "block";
+    } else {
+        ds.style.display = "none";
+    }
+    
+    ultimoCalculo = {
+        id: Date.now(),
+        fechaFull: new Date().toLocaleString(),
+        periodo: mesSeleccionado,
+        estado: document.getElementById("estado").value,
+        calc1: c1,
+        calc2: c2,
+        tarifa: c2 ? "Múltiples Tarifas" : c1.nombreTarifa,
+        consumo: tc.toFixed(2),
+        subtotal: ts.toFixed(2),
+        iva: ti.toFixed(2),
+        total: tt.toFixed(2),
+        solarViable: esViableGlobal,
+        solarPanel: mp.nombre,
+        solarNec: pn,
+        solarInvKw: Math.ceil(ik)+" kW",
+        solarInv: ps.toLocaleString('en-US',{minimumFractionDigits:2}),
+        solarRoi: ro.toFixed(1)
+    };
+    
+    if (usuarioActivo) {
+        let hs = obtenerHistorialUsuario();
+        if (!hs.length || hs[hs.length-1].consumo !== tc.toFixed(2) || hs[hs.length-1].periodo !== mesSeleccionado) {
+            hs.push(ultimoCalculo);
+            localStorage.setItem(`historialCFE_${usuarioActivo}`, JSON.stringify(hs));
+        }
+    }
+}
+
+/* =========================================================
+   DIAGRAMA ELÉCTRICO UNIFILAR
+   ========================================================= */
+function abrirDiagrama() { 
+    if(!ultimoCalculo) return alert("⚠️ Calcula primero el consumo en la barra izquierda."); 
+    document.getElementById("modalDiagrama").style.display="flex"; 
+    renderizarDiagrama(); 
+}
+
+function cerrarDiagrama() { document.getElementById("modalDiagrama").style.display="none"; }
+
+function agregarCarga() {
+    let n = document.getElementById("nombreCarga").value.trim();
+    let a = document.getElementById("amperajeCarga").value.trim();
+    let i = document.getElementById("itmCarga").value.trim();
+    if (!n || !a) return;
+    cargasUsuario.push({nombre:n, amps:a, itm: i||a});
+    document.getElementById("nombreCarga").value = "";
+    document.getElementById("amperajeCarga").value = "";
+    document.getElementById("itmCarga").value = "";
+    renderizarDiagrama();
+}
+
+function limpiarCargas() { cargasUsuario=[]; renderizarDiagrama(); }
+
+function renderizarDiagrama() {
+    let l = document.getElementById("lienzoDiagrama");
+    let ip = document.getElementById("itmPrincipal").value || "30";
+    let np = document.getElementById("nombreItmPrincipal").value || "Principal";
+    
+    let h = `<div class="unifilar-node">${svgRed}<span>RED CFE</span></div><div class="unifilar-line-v"></div><div class="unifilar-node">${svgMedidor}<span>MEDIDOR</span></div><div class="unifilar-line-v"></div><div class="unifilar-node">${svgITM}<span>${np}<br>${ip} A</span></div><div class="unifilar-line-v"></div>`;
+    
+    if(esViableGlobal) {
+        h += `<div style="display:flex;justify-content:center;width:100%;position:relative;"><div class="unifilar-node" style="position:absolute;left:calc(50% + 50px);top:-25px;">${svgSolar}<span>PANELES SOLARES</span></div><div style="width:100px;height:3px;background:#fff;position:absolute;left:50%;"></div></div><div class="unifilar-line-v" style="height:50px;"></div>`;
+    }
+    
+    h += `<div class="unifilar-bus"></div><div class="carga-container">`;
+    
+    if(!cargasUsuario.length) {
+        h += `<p style="color:#cbd5e1;width:100%;text-align:center;">Agrega tus pastillas y aparatos arriba.</p>`;
+    } else {
+        cargasUsuario.forEach(c => {
+            h += `<div class="unifilar-node" style="margin-top:-2px;"><div class="unifilar-line-v" style="height:25px;"></div>${svgITMCarga}<span>Pastilla ${c.itm}A</span><div class="unifilar-line-v" style="height:20px;"></div>${svgCarga}<span>${c.nombre}</span><span style="color:#cbd5e1;">${c.amps}A</span></div>`;
+        });
+    }
+    l.innerHTML = h + `</div>`;
+}
+
+function guardarImagenDiagrama() {
+    html2canvas(document.getElementById("lienzoDiagrama"), {backgroundColor:"#0b192c"}).then(c => {
+        let a = document.createElement('a');
+        a.download = `Diagrama_${usuarioActivo||'Invitado'}.png`;
+        a.href = c.toDataURL("image/png");
+        a.click();
+    });
+}
+
+function guardarDiagramaEnPerfil() {
+    if(!usuarioActivo) return alert("Inicia sesión en la barra lateral.");
+    let n = prompt("Nombre del proyecto:");
+    if(!n) return;
+    let g = JSON.parse(localStorage.getItem(`diagramasCFE_${usuarioActivo}`)) || [];
+    g.push({id:Date.now(), nombre:n, fecha:new Date().toLocaleDateString(), cargas:[...cargasUsuario], itmPrincipal:document.getElementById("itmPrincipal").value, nombreItmPrincipal:document.getElementById("nombreItmPrincipal").value, esViable:esViableGlobal});
+    localStorage.setItem(`diagramasCFE_${usuarioActivo}`, JSON.stringify(g));
+    alert("¡Proyecto guardado con éxito!");
+}
+
+function abrirMisDiagramas() {
+    if(!usuarioActivo) return alert("Inicia sesión para ver tus proyectos.");
+    document.getElementById("modalMisDiagramas").style.display="flex";
+    let g = JSON.parse(localStorage.getItem(`diagramasCFE_${usuarioActivo}`)) || [];
+    let h = `<table><tr><th>Nombre</th><th>Fecha</th><th>Opciones</th></tr>`;
+    g.forEach(d => {
+        h += `<tr><td>${d.nombre}</td><td>${d.fecha}</td><td><button class="btn btn-primary" style="padding: 5px;" onclick='cargarDiagrama(${JSON.stringify(d)})'>Abrir</button> <button class="btn btn-danger" style="padding: 5px;" onclick='eliminarDiagrama(${d.id})'>Borrar</button></td></tr>`;
+    });
+    document.getElementById("listaMisDiagramas").innerHTML = h+"</table>";
+}
+
+function cerrarMisDiagramas() { document.getElementById("modalMisDiagramas").style.display="none"; }
+
+function cargarDiagrama(d) {
+    cargasUsuario = d.cargas;
+    document.getElementById("itmPrincipal").value = d.itmPrincipal;
+    document.getElementById("nombreItmPrincipal").value = d.nombreItmPrincipal;
+    esViableGlobal = d.esViable;
+    cerrarMisDiagramas();
+    document.getElementById("modalDiagrama").style.display="flex";
+    renderizarDiagrama();
+}
+
+function eliminarDiagrama(id) {
+    let g = JSON.parse(localStorage.getItem(`diagramasCFE_${usuarioActivo}`)) || [];
+    g = g.filter(d => d.id !== id);
+    localStorage.setItem(`diagramasCFE_${usuarioActivo}`, JSON.stringify(g));
+    abrirMisDiagramas();
+}
+
+/* =========================================================
+   HISTORIAL DE CÁLCULOS
+   ========================================================= */
+function abrirModalHistorial() {
+    if(!usuarioActivo) return alert("🔒 Inicia sesión para ver tu historial de cotizaciones.");
+    document.getElementById("modalHistorial").style.display="flex";
+    let h = obtenerHistorialUsuario();
+    let ht = `<table><tr><th>Fecha Grabada</th><th>Costo CFE</th><th>Reporte PDF</th></tr>`;
+    h.reverse().forEach(r => {
+        ht += `<tr>
+                <td>${r.periodo}</td>
+                <td>$${r.total}</td>
+                <td><button class="btn btn-primary" style="padding:5px 10px;" onclick='verPdfDesdeHistorial(${JSON.stringify(r)})'>Vista Previa</button></td>
+               </tr>`;
+    });
+    document.getElementById("tablaHistorialContenedor").innerHTML = ht+"</table>";
+}
+
+function cerrarModalHistorial() { document.getElementById("modalHistorial").style.display="none"; }
+
+// Función que abre la vista previa del PDF desde el historial (sin descargarlo automático)
+window.verPdfDesdeHistorial = function(reg) {
+    cerrarModalHistorial();
+    descargarPDF(reg, null, false); // false = generar vista previa en iframe
+}
+
+/* =========================================================
+   SISTEMA AVANZADO DE GENERACIÓN DE PDF Y VISTA PREVIA
+   ========================================================= */
+function abrirOpcionesPDF() { 
+    if(!ultimoCalculo) return alert("Ejecute un cálculo primero."); 
+    let select = document.getElementById("pdfSelectDiagrama"); 
+    select.innerHTML = `<option value="actual">El diseño que está activo en pantalla</option><option value="ninguno">No incluir Anexo de Diagrama</option>`; 
+    let guardados = JSON.parse(localStorage.getItem(`diagramasCFE_${usuarioActivo}`)) || []; 
+    guardados.forEach(d => {
+        select.innerHTML += `<option value="${d.id}">Registrado: ${d.nombre}</option>`;
+    }); 
+    document.getElementById("modalOpcionesPDF").style.display = "flex"; 
+}
+
+function cerrarOpcionesPDF() { 
+    document.getElementById("modalOpcionesPDF").style.display = "none"; 
+}
+
+async function ejecutarGeneracionPDF() { 
+    cerrarOpcionesPDF(); 
+    let selectVal = document.getElementById("pdfSelectDiagrama").value; 
+    let diagramaElegido = (selectVal !== "ninguno" && selectVal !== "actual") ? (JSON.parse(localStorage.getItem(`diagramasCFE_${usuarioActivo}`)) || []).find(d => d.id == selectVal) : (selectVal === "actual" ? "actual" : null); 
+    await descargarPDF(ultimoCalculo, diagramaElegido, false); 
+}
+
+async function descargarPDF(reg, diagramaInfo, forceDownload = false) {
+    const { jsPDF } = window.jspdf; 
+    const doc = new jsPDF(); 
+    let y = 20;
+    
+    let pageIndice = 2;
+    let pageResumen = 3;
+    let pageMedidor1 = 4;
+    let pageMedidor2 = reg.calc2 ? 5 : null;
+    let pageConsolidado = reg.calc2 ? 6 : 5;
+    let pageSolar = reg.calc2 ? 7 : 6;
+    let pageGlosario = reg.calc2 ? 8 : 7;
+    let pageAnexo = (diagramaInfo !== "ninguno") ? (reg.calc2 ? 9 : 8) : null;
+
+    // --- PÁGINA 1: PORTADA OFICIAL CFE ---
+    doc.setFillColor(0, 153, 102); 
+    doc.rect(0, 0, 210, 45, 'F');
+    doc.setFont("helvetica", "bold"); doc.setFontSize(28); doc.setTextColor(255, 255, 255);
+    doc.text(`DICTAMEN TÉCNICO`, 105, 25, {align: "center"});
+    doc.setFontSize(14);
+    doc.text(`Análisis Estructural de Cargas Eléctricas`, 105, 35, {align: "center"});
+
+    // Inyectar la imagen subida en la portada
+    const imgLogo = document.getElementById("imgLogoCFE");
+    if (imgLogo && imgLogo.complete && imgLogo.naturalWidth !== 0) {
+        try {
+            const cvs = document.createElement("canvas");
+            cvs.width = imgLogo.naturalWidth; 
+            cvs.height = imgLogo.naturalHeight;
+            cvs.getContext("2d").drawImage(imgLogo, 0, 0);
+            const imgData = cvs.toDataURL("image/jpeg");
+            
+            const maxWidth = 120;
+            const propHeight = (imgLogo.naturalHeight * maxWidth) / imgLogo.naturalWidth;
+            doc.addImage(imgData, 'JPEG', (210 - maxWidth)/2, 80, maxWidth, propHeight);
+        } catch(e) { 
+            doc.setTextColor(220, 38, 38); doc.setFontSize(10);
+            doc.text("[Error al procesar la imagen de portada]", 105, 120, {align:"center"});
+        }
+    } else {
+        doc.setTextColor(220, 38, 38); doc.setFontSize(10);
+        doc.text("[Logo no encontrado. Revisa la etiqueta <img id='imgLogoCFE'>]", 105, 120, {align:"center"});
+    }
+
+    doc.setFont("helvetica", "bold"); doc.setFontSize(14); doc.setTextColor(15, 23, 42);
+    doc.text(`DOCUMENTO GENERADO POR:`, 105, 200, {align: "center"});
+    doc.setFont("helvetica", "normal"); doc.setFontSize(16);
+    doc.text(`Ing. ${usuarioActivo || "Operador Activo"}`, 105, 210, {align: "center"});
+    
+    doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.setTextColor(100, 116, 139);
+    doc.text(`FECHA DE EMISIÓN:`, 105, 230, {align: "center"});
+    doc.setFont("helvetica", "normal"); doc.text(`${reg.fechaFull}`, 105, 238, {align: "center"});
+    doc.setFont("helvetica", "bold"); doc.text(`UBICACIÓN NODO:`, 105, 250, {align: "center"});
+    doc.setFont("helvetica", "normal"); doc.text(`${reg.estado}, México`, 105, 258, {align: "center"});
+
+    // --- PÁGINA 2: ÍNDICE ---
+    doc.addPage(); y = 30;
+    doc.setFont("helvetica", "bold"); doc.setFontSize(22); doc.setTextColor(15, 23, 42);
+    doc.text(`ÍNDICE DE CONTENIDO`, 20, y); y += 5;
+    doc.setDrawColor(37, 99, 235); doc.setLineWidth(1.5); doc.line(20, y, 190, y); y += 20;
+
+    doc.setFont("helvetica", "normal"); doc.setFontSize(14); doc.setTextColor(15, 23, 42);
+    const renderIndexLine = (title, page) => { 
+        doc.text(title, 20, y); 
+        doc.text(`....................................................................................`, 85, y); 
+        doc.text(`Pág. ${page}`, 175, y); 
+        y += 12; 
+    };
+    
+    renderIndexLine("1. Resumen Ejecutivo", pageResumen);
+    renderIndexLine("2. Desglose Tarifario: Medidor / Horario 1", pageMedidor1);
+    if(reg.calc2) renderIndexLine("3. Desglose Tarifario: Medidor / Horario 2", pageMedidor2);
+    renderIndexLine(`${reg.calc2?4:3}. Matriz de Integración (Acumulado Total)`, pageConsolidado);
+    renderIndexLine(`${reg.calc2?5:4}. Estudio de Integración Fotovoltaica`, pageSolar);
+    renderIndexLine(`${reg.calc2?6:5}. Glosario y Recomendaciones`, pageGlosario);
+    if(pageAnexo) renderIndexLine(`${reg.calc2?7:6}. Anexo Técnico: Planimetría Unifilar`, pageAnexo);
+
+    // --- PÁGINA 3: RESUMEN EJECUTIVO ---
+    doc.addPage(); y = 20; let seccionNum = 1;
+    doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.setTextColor(15, 23, 42);
+    doc.text(`${seccionNum}. INFORMACIÓN GENERAL DEL PROYECTO`, 20, y); y += 10;
+    doc.setFillColor(241, 245, 249); doc.rect(20, y, 170, 35, 'F'); y += 8;
+    doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.setTextColor(100, 116, 139);
+    doc.text(`Operador Técnico:`, 25, y); doc.setTextColor(15, 23, 42); doc.text(`Ing. ${usuarioActivo || "Invitado"}`, 65, y); y += 8;
+    doc.setTextColor(100, 116, 139); doc.text(`Fecha de Emisión:`, 25, y); doc.setTextColor(15, 23, 42); doc.text(`${reg.fechaFull}`, 65, y); y += 8;
+    doc.setTextColor(100, 116, 139); doc.text(`Nodo de Conexión:`, 25, y); doc.setTextColor(15, 23, 42); doc.text(`${reg.estado}`, 65, y); y += 8;
+    doc.setTextColor(100, 116, 139); doc.text(`Periodo Facturado:`, 25, y); doc.setTextColor(15, 23, 42); doc.text(`${reg.periodo}`, 65, y); y += 20;
+
+    doc.setFont("helvetica", "bold"); doc.setFontSize(14); doc.setTextColor(37, 99, 235);
+    doc.text(`Resumen Ejecutivo General`, 20, y); y += 8;
+    doc.setFont("helvetica", "normal"); doc.setFontSize(11); doc.setTextColor(15, 23, 42);
+    let tipoText = reg.calc2 ? "un sistema de múltiples medidores" : `un esquema tarifario tipo ${reg.tarifa}`;
+    let resumenText = `El presente documento expone una auditoría y desglose detallado del consumo eléctrico registrado mediante ${tipoText}. Esta segregación es vital para el cálculo y dimensionamiento correcto de automatizaciones e infraestructura de alto consumo.\n\nDurante el periodo evaluado se procesó un volumen operativo total de ${reg.consumo} kWh, arrojando una obligación fiscal consolidada de $${reg.total} MXN.\n\nEl dictamen se divide de la siguiente manera: Análisis individual por bloque de medición con sus respectivas tablas de costos escalonados, su correspondiente gráfica de costos operativos, y finalmente, un estudio consolidado financiero y solar.`;
+    doc.text(doc.splitTextToSize(resumenText, 170), 20, y); 
+    seccionNum++;
+
+    // --- PÁGINA 4: MEDIDOR 1 CON AUTOTABLE ---
+    doc.addPage(); y = 20;
+    doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.setTextColor(15, 23, 42);
+    doc.text(`${seccionNum}. DESGLOSE: MEDIDOR 1`, 20, y); y += 5;
+    doc.setDrawColor(37, 99, 235); doc.setLineWidth(1); doc.line(20, y, 190, y); y += 12;
+
+    let c1 = reg.calc1;
+    doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.setTextColor(15, 23, 42);
+    doc.text(`Estructura Tarifaria Asignada:`, 20, y); doc.setFont("helvetica", "normal"); doc.text(`${c1.nombreTarifa}`, 85, y); y += 8;
+    doc.setFont("helvetica", "bold"); doc.text(`Flujo Detectado (kWh):`, 20, y); doc.setFont("helvetica", "normal"); doc.text(`${c1.consumo} kWh`, 85, y); y += 15;
+    
+    doc.autoTable({ 
+        startY: y, 
+        head: [['Concepto Tarifario', 'Costo Base CFE', 'Volumen / Meses', 'Importe Parcial']], 
+        body: c1.tablaPDF, 
+        theme: 'striped', 
+        headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontStyle: 'bold' }, 
+        styles: { fontSize: 10, cellPadding: 6 } 
+    });
+    
+    y = doc.lastAutoTable.finalY + 15;
+
+    doc.setFont("helvetica", "normal"); doc.setFontSize(12); doc.setTextColor(15, 23, 42);
+    doc.text(`Subtotal Operativo (Sin IVA):`, 20, y); doc.text(`$${c1.subtotal.toFixed(2)} MXN`, 90, y); y += 8;
+    doc.text(`Carga Fiscal (IVA 16%):`, 20, y); doc.text(`$${c1.iva.toFixed(2)} MXN`, 90, y); y += 8;
+    doc.text(`Impuesto Municipal (DAP):`, 20, y); doc.text(`$${c1.dap.toFixed(2)} MXN`, 90, y); y += 12;
+    doc.setFillColor(241, 245, 249); doc.rect(20, y, 170, 12, 'F');
+    doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.setTextColor(37, 99, 235);
+    doc.text(`IMPORTE PARCIAL (NODO 1):`, 25, y+8); doc.text(`$${c1.total.toFixed(2)} MXN`, 110, y+8); y += 25;
+
+    const canvasG1 = document.getElementById("grafica1");
+    if (canvasG1) { 
+        doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.setTextColor(15, 23, 42); 
+        doc.text(`Gráfica Individual de Gastos (Nodo 1):`, 20, y); y += 5; 
+        try { doc.addImage(canvasG1.toDataURL("image/png"), 'PNG', 20, y, 140, 60); y += 70; } catch(e) {} 
+    }
+    seccionNum++;
+
+    // --- PÁGINA 5 (Opcional): MEDIDOR 2 ---
+    if (reg.calc2) {
+        doc.addPage(); y = 20;
+        doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.setTextColor(15, 23, 42);
+        doc.text(`${seccionNum}. DESGLOSE: MEDIDOR 2`, 20, y); y += 5;
+        doc.setDrawColor(245, 158, 11); doc.setLineWidth(1); doc.line(20, y, 190, y); y += 12;
+
+        let c2 = reg.calc2;
+        doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.setTextColor(15, 23, 42);
+        doc.text(`Estructura Tarifaria Asignada:`, 20, y); doc.setFont("helvetica", "normal"); doc.text(`${c2.nombreTarifa}`, 85, y); y += 8;
+        doc.setFont("helvetica", "bold"); doc.text(`Flujo Detectado (kWh):`, 20, y); doc.setFont("helvetica", "normal"); doc.text(`${c2.consumo} kWh`, 85, y); y += 15;
+        
+        doc.autoTable({ 
+            startY: y, 
+            head: [['Concepto Tarifario', 'Costo Base CFE', 'Volumen / Meses', 'Importe Parcial']], 
+            body: c2.tablaPDF, 
+            theme: 'striped', 
+            headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontStyle: 'bold' }, 
+            styles: { fontSize: 10, cellPadding: 6 } 
+        });
+        
+        y = doc.lastAutoTable.finalY + 15;
+
+        doc.setFont("helvetica", "normal"); doc.setFontSize(12); doc.setTextColor(15, 23, 42);
+        doc.text(`Subtotal Operativo (Sin IVA):`, 20, y); doc.text(`$${c2.subtotal.toFixed(2)} MXN`, 90, y); y += 8;
+        doc.text(`Carga Fiscal (IVA 16%):`, 20, y); doc.text(`$${c2.iva.toFixed(2)} MXN`, 90, y); y += 8;
+        doc.text(`Impuesto Municipal (DAP):`, 20, y); doc.text(`$${c2.dap.toFixed(2)} MXN`, 90, y); y += 12;
+        doc.setFillColor(241, 245, 249); doc.rect(20, y, 170, 12, 'F');
+        doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.setTextColor(245, 158, 11);
+        doc.text(`IMPORTE PARCIAL (NODO 2):`, 25, y+8); doc.text(`$${c2.total.toFixed(2)} MXN`, 110, y+8); y += 25;
+
+        const canvasG2 = document.getElementById("grafica2");
+        if (canvasG2) { 
+            doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.setTextColor(15, 23, 42); 
+            doc.text(`Gráfica Individual de Gastos (Nodo 2):`, 20, y); y += 5; 
+            try { doc.addImage(canvasG2.toDataURL("image/png"), 'PNG', 20, y, 140, 60); y += 70; } catch(e) {} 
+        }
+        seccionNum++;
+    }
+
+    // --- PÁGINA 6: RESUMEN CONSOLIDADO ---
+    doc.addPage(); y = 20;
+    doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.setTextColor(15, 23, 42);
+    doc.text(`${seccionNum}. MATRIZ DE INTEGRACIÓN (ACUMULADO)`, 20, y); y += 5;
+    doc.setDrawColor(220, 38, 38); doc.setLineWidth(1); doc.line(20, y, 190, y); y += 12;
+
+    doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.setTextColor(15, 23, 42);
+    doc.text(`Energía Total Combinada (Consumo Global):`, 20, y); doc.setFont("helvetica", "normal"); doc.text(`${reg.consumo} kWh`, 115, y); y += 10;
+    doc.text(`Suma de Subtotales Netos:`, 20, y); doc.text(`$${reg.subtotal} MXN`, 115, y); y += 8;
+    doc.text(`Suma de Impuestos (IVA Total):`, 20, y); doc.text(`$${reg.iva} MXN`, 115, y); y += 15;
+
+    doc.setFillColor(241, 245, 249); doc.rect(20, y, 170, 16, 'F');
+    doc.setFont("helvetica", "bold"); doc.setFontSize(14); doc.setTextColor(220, 38, 38);
+    doc.text(`GRAN TOTAL A PAGAR A CFE:`, 25, y+11); doc.text(`$${reg.total} MXN`, 115, y+11); y += 25;
+
+    const canvasGCombo = document.getElementById("graficaCombo");
+    if (canvasGCombo) { 
+        doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.setTextColor(15, 23, 42); 
+        doc.text(`Proporción de Gasto Acumulado:`, 20, y); y += 5; 
+        try { doc.addImage(canvasGCombo.toDataURL("image/png"), 'PNG', 20, y, 140, 60); y += 70; } catch(e) {} 
+    }
+    seccionNum++;
+
+    // --- PÁGINA 7: ESTUDIO SOLAR ---
+    doc.addPage(); y = 20; 
+    doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.setTextColor(15, 23, 42);
+    doc.text(`${seccionNum}. ESTUDIO FOTOVOLTAICO GLOBAL`, 20, y); y += 5;
+    doc.setDrawColor(22, 163, 74); doc.line(20, y, 190, y); y += 12; seccionNum++;
+
+    if (parseFloat(reg.consumo) > 0 && reg.solarPanel && reg.solarPanel !== "N/A") {
+        doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(100, 116, 139);
+        doc.text(doc.splitTextToSize("El modelado fotovoltaico ha sido calculado para cubrir el 100% del requerimiento energético consolidado de todos los nodos evaluados.", 170), 20, y); y += 15;
+
+        doc.setFont("helvetica", "bold"); doc.setFontSize(13); 
+        if(reg.solarViable) { 
+            doc.setTextColor(22, 163, 74); 
+            doc.text(`VIABILIDAD CONFIRMADA: PROYECTO RENTABLE`, 20, y); y += 10; 
+        } else { 
+            doc.setTextColor(220, 38, 38); 
+            doc.text(`VIABILIDAD NEGATIVA: TARIFA ALTAMENTE SUBSIDIADA`, 20, y); y += 10; 
+        }
+
+        doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.setTextColor(15, 23, 42);
+        doc.text(`Configuración del Arreglo Solar Sugerido:`, 20, y); y += 8;
+        doc.setFont("helvetica", "normal"); 
+        doc.text(`• Módulos Solares Seleccionados: ${reg.solarPanel}`, 25, y); y += 6; 
+        doc.text(`• Unidades Mínimas: ${reg.solarNec} pza(s)`, 25, y); y += 6; 
+        doc.text(`• Inversor Centralizado: ${reg.solarInvKw}`, 25, y); y += 15;
+
+        doc.setFont("helvetica", "bold"); doc.text(`Proyección Financiera y CAPEX:`, 20, y); y += 8; 
+        doc.setFont("helvetica", "normal"); 
+        
+        let pStr = reg.periodo || "";
+        let multiplicador = 12;
+        if(pStr.toLowerCase().includes("feb") || pStr.toLowerCase().includes("abr")) multiplicador = 6;
+        if(pStr.toLowerCase().includes("mar") && !pStr.toLowerCase().includes("feb")) multiplicador = 4;
+
+        let anualidad = (parseFloat(reg.total.replace(/,/g, '')) * multiplicador).toFixed(2);
+        doc.text(`• Gasto CFE Anualizado Estimado: $${parseFloat(anualidad).toLocaleString('en-US', {minimumFractionDigits:2})} MXN`, 25, y); y += 6;
+        doc.text(`• Inversión Única Estimada (Llave en Mano): $${reg.solarInv} MXN`, 25, y); y += 6;
+        doc.text(`• Retorno de Inversión Teórico (ROI): ${reg.solarRoi} años operativos`, 25, y); y += 20;
+    }
+
+    // --- PÁGINA 8: GLOSARIO ---
+    doc.addPage(); y = 20;
+    doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.setTextColor(15, 23, 42);
+    doc.text(`${seccionNum}. GLOSARIO Y RECOMENDACIONES`, 20, y); y += 5;
+    doc.setDrawColor(202, 138, 4); doc.line(20, y, 190, y); y += 12; seccionNum++;
+    doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.text(`Términos Clave:`, 20, y); y += 8; doc.setFont("helvetica", "normal"); doc.setFontSize(10);
+    
+    let glosario = [ 
+        "• Demanda Máxima (kW): Es el pico de carga de potencia que un establecimiento solicita a la red en intervalos de 15 min. (Exclusivo en tarifas GDMTO/GDMTH).", 
+        "• Energía Activa (kWh): Corresponde a la energía real consumida y aprovechada por los equipos.", 
+        "• Tarifa DAC: Tarifa de Alto Consumo. Penalización que se aplica cuando el usuario doméstico supera los límites estipulados de kWh/mes por su zona geográfica.", 
+        "• Generación Distribuida (PDBT): Esquema regulatorio en México (Net Metering) que permite generar energía limpia (menor a 500 kW) y restarla del recibo.",
+        "• DAP (Derecho de Alumbrado Público): Impuesto municipal calculado como un pequeño porcentaje sobre el consumo base y agregado en el total de CFE."
+    ];
+    
+    glosario.forEach(txt => { 
+        let lines = doc.splitTextToSize(txt, 170); 
+        doc.text(lines, 20, y); 
+        y += (lines.length * 6) + 3; 
+    });
+
+    // --- PÁGINA 9: ANEXO UNIFILAR ---
+    if (diagramaInfo !== "ninguno") {
+        doc.addPage(); y = 20;
+        doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.setTextColor(15, 23, 42);
+        doc.text(`${seccionNum}. ANEXO ELÉCTRICO Y FIRMAS`, 20, y); y += 5;
+        doc.setDrawColor(147, 51, 234); doc.line(20, y, 190, y); y += 10;
+        
+        doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(100, 116, 139);
+        doc.text(doc.splitTextToSize("Se adjunta el diagrama eléctrico unifilar renderizado con simbología bajo norma. Es responsabilidad de quien ejerce los trabajos respetar la norma oficial NOM-001-SEDE.", 170), 20, y); y += 15;
+        
+        let bkCargas = [...cargasUsuario]; 
+        let bkItmP = document.getElementById("itmPrincipal").value; 
+        let bkItmN = document.getElementById("nombreItmPrincipal").value; 
+        let bkViable = esViableGlobal;
+        
+        if (diagramaInfo && diagramaInfo !== "actual") { 
+            cargasUsuario = diagramaInfo.cargas; 
+            document.getElementById("itmPrincipal").value = diagramaInfo.itmPrincipal; 
+            document.getElementById("nombreItmPrincipal").value = diagramaInfo.nombreItmPrincipal; 
+            esViableGlobal = diagramaInfo.esViable; 
+            renderizarDiagrama(); 
+        }
+
+        const lienzo = document.getElementById("lienzoDiagrama"); 
+        if (lienzo.innerHTML === "") renderizarDiagrama();
+        
+        const modalDiag = document.getElementById("modalDiagrama"); 
+        const estabaOculto = window.getComputedStyle(modalDiag).display === "none";
+        
+        if (estabaOculto) { 
+            modalDiag.style.opacity = "0"; 
+            modalDiag.style.pointerEvents = "none"; 
+            modalDiag.style.display = "flex"; 
+            await new Promise(r => setTimeout(r, 300)); 
+        }
+
+        try {
+            const canvasLienzo = await html2canvas(lienzo, { backgroundColor: "#ffffff", scale: 2 });
+            const imgProps = doc.getImageProperties(canvasLienzo.toDataURL("image/png"));
+            const pdfWidth = 150; 
+            const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+            doc.addImage(canvasLienzo.toDataURL("image/png"), 'PNG', 30, y, pdfWidth, pdfHeight);
+        } catch (e) { 
+            console.error("Error al renderizar canvas", e); 
+        }
+
+        if (estabaOculto) { 
+            modalDiag.style.display = "none"; 
+            modalDiag.style.opacity = "1"; 
+            modalDiag.style.pointerEvents = "auto"; 
+        }
+        
+        if (diagramaInfo && diagramaInfo !== "actual") { 
+            cargasUsuario = bkCargas; 
+            document.getElementById("itmPrincipal").value = bkItmP; 
+            document.getElementById("nombreItmPrincipal").value = bkItmN; 
+            esViableGlobal = bkViable; 
+            renderizarDiagrama(); 
+        }
+    } 
+    
+    // FIRMAS Y PIE DE PÁGINA
+    y = 260; 
+    doc.setDrawColor(0,0,0); 
+    doc.setLineWidth(0.5); 
+    doc.line(120, y, 190, y); 
+    doc.setFont("helvetica", "normal"); 
+    doc.setFontSize(10); 
+    doc.setTextColor(15, 23, 42); 
+    doc.text(`Firma del Ingeniero / Asesor`, 155, y+5, {align: "center"}); 
+    doc.setFont("helvetica", "bold"); 
+    doc.setFontSize(9); 
+    doc.text(`Ing. ${usuarioActivo || "Responsable"}`, 155, y+10, {align: "center"});
+    
+    // EXCLUIR PORTADA (pág 1) DE LA NUMERACIÓN INFERIOR
+    const totalPages = doc.internal.getNumberOfPages();
+    for(let i = 2; i <= totalPages; i++) { 
+        doc.setPage(i); 
+        doc.setFont("helvetica", "normal"); 
+        doc.setFontSize(9); 
+        doc.setTextColor(148, 163, 184); 
+        doc.text(`Folio: ${reg.id}   |   Análisis CFE Estructural   |   Pág. ${i}/${totalPages}`, 105, 285, {align: "center"}); 
+    }
+    
+    if (forceDownload) {
+        doc.save(`Dictamen_Tecnico_CFE_${reg.id}.pdf`);
+    } else {
+        const pdfBlob = doc.output('blob');
+        const pdfUrl = URL.createObjectURL(pdfBlob);
+        const iframe = document.getElementById('pdfIframe');
+        iframe.src = pdfUrl;
+        
+        document.getElementById('modalPreviewPDF').style.display = 'flex';
+        
+        document.getElementById('btnDescargarReal').onclick = () => {
+            doc.save(`Dictamen_Tecnico_CFE_${reg.id}.pdf`);
+        };
+    }
+}
+
+function cerrarPreviewPDF() {
+    document.getElementById("modalPreviewPDF").style.display = "none";
+    document.getElementById("pdfIframe").src = "";
+}
+</script>
+</body>
+</html>
